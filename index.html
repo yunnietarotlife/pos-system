@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>夢行者文創 POS/ERP 系統</title>
+    
+    <!-- 載入 React 核心 -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- 載入 Tailwind CSS (樣式) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 載入 Lucide Icons (圖示) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* 手機優化樣式 */
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        touch-action: manipulation;
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen overflow-hidden">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // --- 圖示組件 ---
+        const Icon = ({ name, size = 24, className = "" }) => {
+            useEffect(() => {
+                lucide.createIcons();
+            }, [name]);
+            return <i data-lucide={name} width={size} height={size} className={className}></i>;
+        };
+
+        // --- 預載數據 (來自使用者上傳的檔案片段) ---
+        // 這些數據會在系統第一次啟動時載入
+        const PRELOADED_STATE = {
+            items: [
+                // 來自 基本信息表 (原料/一般商品)
+                { id: 'i_raw_1', name: '碧璽三圈A', category: 'raw', unit: '件' },
+                { id: 'i_raw_2', name: '特級黑金超七三圈', category: 'raw', unit: '件' },
+                { id: 'i_raw_3', name: '拉長石球', category: 'merchandise', unit: '件' }, // 擺件
+                { id: 'i_raw_4', name: '摩根石手鍊', category: 'raw', unit: '件' },
+                { id: 'i_raw_5', name: '螢石手鍊(冰淇淋拉絲)', category: 'raw', unit: '件' },
+                { id: 'i_raw_6', name: '彩螢石手鍊', category: 'raw', unit: '件' },
+                { id: 'i_raw_7', name: '藍晶石貔貅', category: 'merchandise', unit: '件' },
+                { id: 'i_raw_8', name: '螢石九尾狐A', category: 'merchandise', unit: '件' },
+                { id: 'i_raw_9', name: '螢石獨角獸', category: 'merchandise', unit: '件' },
+                { id: 'i_raw_10', name: '拉長石三圈', category: 'raw', unit: '件' },
+                { id: 'i_raw_11', name: '14k包金 小馬', category: 'raw', unit: '件' },
+                { id: 'i_raw_12', name: '14k包金 切角管珠 3.5*8mm', category: 'raw', unit: '件' },
+                { id: 'i_raw_13', name: '14k包金 包金珠 3mm', category: 'raw', unit: '件' },
+                { id: 'i_raw_14', name: '白水晶狐狸', category: 'merchandise', unit: '件' },
+                // 來自 售出紀錄表 (成品)
+                { id: 'i_prod_1', name: '手鍊A', category: 'product', unit: '件' },
+                { id: 'i_prod_2', name: '手鍊B', category: 'product', unit: '件' },
+                { id: 'i_prod_3', name: '手鍊C', category: 'product', unit: '件' },
+            ],
+            batches: [
+                // 原料庫存
+                { id: 'b_1', itemId: 'i_raw_1', variant: '4MM', supplier: 'JZ晶鑽水晶', cost: 1000, quantity: 0, date: '2025-01-01' },
+                { id: 'b_2', itemId: 'i_raw_2', variant: 'XMM', supplier: 'JZ晶鑽水晶', cost: 1500, quantity: 0, date: '2025-01-01' },
+                { id: 'b_3', itemId: 'i_raw_3', variant: 'XMM', supplier: 'JZ晶鑽水晶', cost: 990, quantity: 1, date: '2025-01-01' },
+                { id: 'b_4', itemId: 'i_raw_4', variant: 'XMM', supplier: 'JZ晶鑽水晶', cost: 490, quantity: 1, date: '2025-01-01' },
+                { id: 'b_5', itemId: 'i_raw_5', variant: 'XMM', supplier: 'JZ晶鑽水晶', cost: 350, quantity: 1, date: '2025-01-01' },
+                { id: 'b_6', itemId: 'i_raw_6', variant: 'XMM', supplier: 'JZ晶鑽水晶', cost: 250, quantity: 1, date: '2025-01-01' },
+                { id: 'b_7', itemId: 'i_raw_7', variant: 'XMM', supplier: 'JZ晶鑽水晶', cost: 390, quantity: 2, date: '2025-01-01' },
+                { id: 'b_8', itemId: 'i_raw_9', variant: 'XMM', supplier: 'JZ晶鑽水晶', cost: 200, quantity: 1, date: '2025-01-01' },
+                { id: 'b_9', itemId: 'i_raw_10', variant: 'XMM', supplier: 'JZ晶鑽水晶', cost: 252.3, quantity: 1, date: '2025-01-01' },
+                { id: 'b_10', itemId: 'i_raw_12', variant: '3.5*8mm', supplier: '', cost: 0, quantity: 3, date: '2025-01-01' },
+                { id: 'b_11', itemId: 'i_raw_13', variant: '3mm', supplier: '', cost: 0, quantity: 20, date: '2025-01-01' },
+                { id: 'b_12', itemId: 'i_raw_14', variant: '', supplier: '', cost: 0, quantity: 3, date: '2025-01-01' },
+            ],
+            productStock: [
+                // 成品庫存
+                { id: 'p_1', itemId: 'i_prod_1', batchNo: 'JZC250101001', cost: 390, price: 720, quantity: 0, date: '2025-01-01' }, // 完售
+                { id: 'p_2', itemId: 'i_prod_2', batchNo: 'JZC250101002', cost: 240, price: 690, quantity: 1, date: '2025-01-01' },
+                { id: 'p_3', itemId: 'i_prod_3', batchNo: 'JZC04901330', cost: 213, price: 1380, quantity: 1, date: '2025-01-01' },
+            ],
+            logs: [
+                // 歷史操作 (部分)
+                { id: 'l_1', timestamp: '2022.07.13', type: '入庫', title: '入庫: 碧璽三圈A (4MM)', amount: 0, profit: 0 },
+                { id: 'l_2', timestamp: '2022.07.13', type: '入庫', title: '入庫: 拉長石球', amount: 0, profit: 0 },
+                { id: 'l_3', timestamp: '2024.12.13', type: '銷售/出庫', title: '出庫: 粉晶發財樹迷你6cm', amount: 0, profit: 0 },
+                { id: 'l_4', timestamp: '2024.12.13', type: '銷售/出庫', title: '出庫: 招財黃水晶兔', amount: 0, profit: 0 },
+                { id: 'l_prod_1', timestamp: '歷史製作', type: '製作', title: '製作: 手鍊A (JZC250101001)', amount: 0, profit: 0 },
+                { id: 'l_prod_2', timestamp: '歷史製作', type: '製作', title: '製作: 手鍊B (JZC250101002)', amount: 0, profit: 0 },
+            ],
+            financeStats: { revenue: 0, profit: 0 }
+        };
+
+        // --- CSV 解析器 ---
+        const parseCSV = (text) => {
+            const lines = text.split(/\r\n|\n/);
+            const headers = lines[0].split(',').map(h => h.trim());
+            const result = [];
+            for (let i = 1; i < lines.length; i++) {
+                if (!lines[i].trim()) continue;
+                if (lines[i].replace(/,/g, '').trim() === '') continue;
+
+                let row = [];
+                let current = '';
+                let inQuote = false;
+                for (let char of lines[i]) {
+                    if (char === '"') inQuote = !inQuote;
+                    else if (char === ',' && !inQuote) { row.push(current.trim()); current = ''; }
+                    else current += char;
+                }
+                row.push(current.trim());
+                if (row.length > 1) {
+                    let obj = {};
+                    headers.forEach((h, index) => { if (index < row.length) obj[h] = row[index]; });
+                    result.push(obj);
+                }
+            }
+            return result;
+        };
+
+        const generateBatchNo = () => {
+            const date = new Date();
+            const dateStr = `${date.getFullYear().toString().substr(-2)}${(date.getMonth()+1).toString().padStart(2, '0')}${date.getDate().toString().padStart(2, '0')}`;
+            const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+            return `P-${dateStr}-${random}`;
+        };
+
+        // --- 主程式 ---
+        function App() {
+            // 系統狀態
+            const [viewMode, setViewMode] = useState('pos');
+            const [items, setItems] = useState([]);
+            const [batches, setBatches] = useState([]);
+            const [productStock, setProductStock] = useState([]);
+            const [logs, setLogs] = useState([]);
+            const [financeStats, setFinanceStats] = useState({ revenue: 0, profit: 0 });
+            
+            // POS 狀態
+            const [cart, setCart] = useState([]);
+            const [posSearch, setPosSearch] = useState('');
+            const [isCartOpen, setIsCartOpen] = useState(false);
+            
+            // ERP 狀態
+            const [activeTab, setActiveTab] = useState('home');
+            const [showModal, setShowModal] = useState(null);
+
+            // 資料讀取 (V5 - 包含預載數據)
+            useEffect(() => {
+                const savedData = localStorage.getItem('dreamwalker_system_v5');
+                if (savedData) {
+                    const parsed = JSON.parse(savedData);
+                    setItems(parsed.items || []);
+                    setBatches(parsed.batches || []);
+                    setProductStock(parsed.productStock || []);
+                    setLogs(parsed.logs || []);
+                    setFinanceStats(parsed.financeStats || { revenue: 0, profit: 0 });
+                } else {
+                    // 若無 v5 資料，載入預設數據
+                    setItems(PRELOADED_STATE.items);
+                    setBatches(PRELOADED_STATE.batches);
+                    setProductStock(PRELOADED_STATE.productStock);
+                    setLogs(PRELOADED_STATE.logs);
+                    setFinanceStats(PRELOADED_STATE.financeStats);
+                }
+                lucide.createIcons();
+            }, []);
+
+            // 資料儲存
+            useEffect(() => {
+                // 避免在還沒讀取完成前就寫入空值
+                if (items.length > 0 || logs.length > 0) {
+                    localStorage.setItem('dreamwalker_system_v5', JSON.stringify({ items, batches, productStock, logs, financeStats }));
+                }
+                lucide.createIcons();
+            }, [items, batches, productStock, logs, financeStats]);
+
+            const addLog = (type, title, amount = 0, profit = 0, timestamp = null) => {
+                const newLog = { 
+                    id: Date.now() + Math.random(), 
+                    timestamp: timestamp || new Date().toLocaleString(), 
+                    type, 
+                    title, 
+                    amount, 
+                    profit 
+                };
+                setLogs(prev => [newLog, ...prev]);
+                if ((profit !== 0 || amount > 0) && !timestamp) {
+                    setFinanceStats(prev => ({ revenue: prev.revenue + amount, profit: prev.profit + profit }));
+                }
+            };
+
+            // --- 匯入功能 ---
+            const handleImportBasicInfo = (csvText) => {
+                try {
+                    const data = parseCSV(csvText);
+                    let newItems = [...items];
+                    let newBatches = [...batches];
+                    let count = 0;
+                    data.forEach(row => {
+                        const name = row['品項名稱'];
+                        if (!name) return;
+                        let item = newItems.find(i => i.name === name);
+                        let itemId = item ? item.id : `i-${Date.now()}-${Math.floor(Math.random()*100000)}`;
+                        if (!item) {
+                            item = { 
+                                id: itemId, 
+                                name: name, 
+                                category: (row['類別'] === '串珠配飾' || row['規格']?.includes('MM')) ? 'raw' : 'merchandise', 
+                                unit: '件' 
+                            };
+                            newItems.push(item);
+                        }
+                        const qty = parseFloat(row['庫存數量']);
+                        if (!isNaN(qty)) {
+                            newBatches.push({
+                                id: `b-${Date.now()}-${Math.random()}`,
+                                itemId: itemId,
+                                variant: row['規格'] || '一般',
+                                supplier: row['廠商名稱'] || '未紀錄',
+                                cost: parseFloat(row['單價']) || 0,
+                                quantity: qty,
+                                date: new Date().toISOString().split('T')[0]
+                            });
+                            count++;
+                        }
+                    });
+                    setItems(newItems);
+                    setBatches(newBatches);
+                    alert(`成功匯入 ${count} 筆基本信息！`);
+                } catch (e) { alert('匯入失敗'); }
+            };
+
+            const handleImportProductStock = (csvText) => {
+                try {
+                    const data = parseCSV(csvText);
+                    let newItems = [...items];
+                    let newProductStock = [...productStock];
+                    let count = 0;
+                    data.forEach(row => {
+                        const name = row['成品名稱'];
+                        const qty = parseFloat(row['尚存數量']);
+                        if (!name) return;
+                        let item = newItems.find(i => i.name === name);
+                        let itemId = item ? item.id : `i-${Date.now()}-${Math.random()}`;
+                        if (!item) {
+                            item = { id: itemId, name: name, category: 'product', unit: '件' };
+                            newItems.push(item);
+                        } else { item.category = 'product'; }
+                        if (qty > 0) {
+                            newProductStock.push({
+                                id: `p-${Date.now()}-${Math.random()}`,
+                                itemId: itemId,
+                                batchNo: row['成品編號'] || generateBatchNo(),
+                                cost: parseFloat(row['成品總成本']) || 0,
+                                price: parseFloat(row['實際售價']) || 0,
+                                quantity: qty,
+                                date: new Date().toISOString().split('T')[0]
+                            });
+                            count++;
+                        }
+                    });
+                    setItems(newItems);
+                    setProductStock(newProductStock);
+                    alert(`成功匯入 ${count} 筆成品庫存！`);
+                } catch (e) { alert('匯入失敗'); }
+            };
+
+            const handleImportLogs = (csvText) => {
+                try {
+                    const data = parseCSV(csvText);
+                    let newLogs = [...logs];
+                    let count = 0;
+                    data.forEach(row => {
+                        const date = row['日期'];
+                        const name = row['品項名稱'];
+                        const action = row['出入庫'];
+                        if (date && name) {
+                            newLogs.push({
+                                id: `log-${Date.now()}-${Math.random()}`,
+                                timestamp: date,
+                                type: action === '入庫' ? '入庫' : (action === '出庫' ? '銷售/出庫' : '操作'),
+                                title: `${action}: ${name} (${row['規格'] || ''})`,
+                                amount: 0,
+                                profit: 0
+                            });
+                            count++;
+                        }
+                    });
+                    newLogs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                    setLogs(newLogs);
+                    alert(`成功匯入 ${count} 筆歷史紀錄！`);
+                } catch (e) { alert('匯入失敗'); }
+            };
+
+            const handleImportProduction = (csvText) => {
+                try {
+                    const data = parseCSV(csvText);
+                    let newLogs = [...logs];
+                    let count = 0;
+                    data.forEach(row => {
+                         const name = row['成品名稱'];
+                         if(name) {
+                             newLogs.push({
+                                 id: `prod-${Date.now()}-${Math.random()}`,
+                                 timestamp: '歷史製作',
+                                 type: '製作',
+                                 title: `製作: ${name} (編號:${row['成品編號']})`,
+                                 amount: 0,
+                                 profit: 0
+                             });
+                             count++;
+                         }
+                    });
+                    setLogs(newLogs);
+                    alert(`成功匯入 ${count} 筆製作紀錄！`);
+                } catch(e) { alert('匯入失敗'); }
+            };
+
+            // --- POS 購物車 ---
+            const addToCart = (product) => {
+                const inCart = cart.find(c => c.stockId === product.id);
+                if ((inCart ? inCart.qty : 0) + 1 > product.quantity) return alert('庫存不足！');
+                if (inCart) setCart(cart.map(c => c.stockId === product.id ? { ...c, qty: c.qty + 1 } : c));
+                else setCart([...cart, { stockId: product.id, name: items.find(i => i.id === product.itemId)?.name || '未知', price: product.price, cost: product.cost, batchNo: product.batchNo, qty: 1 }]);
+            };
+            
+            const updateCartQty = (stockId, delta) => {
+                setCart(cart.map(c => c.stockId === stockId ? { ...c, qty: Math.max(1, c.qty + delta) } : c));
+            };
+
+            const calculateCartTotal = () => cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+
+            const handleCheckout = (discount) => {
+                const total = calculateCartTotal();
+                const finalTotal = total - discount;
+                let totalProfit = 0;
+                let newProductStock = [...productStock];
+                cart.forEach(cartItem => {
+                    const idx = newProductStock.findIndex(p => p.id === cartItem.stockId);
+                    if (idx !== -1) {
+                        newProductStock[idx].quantity -= cartItem.qty;
+                        const itemRev = cartItem.price * cartItem.qty;
+                        const itemDisc = total > 0 ? (itemRev / total) * discount : 0;
+                        totalProfit += (itemRev - itemDisc) - (cartItem.cost * cartItem.qty);
+                    }
+                });
+                setProductStock(newProductStock);
+                addLog('銷售', `POS結帳: ${cart.length}項`, finalTotal, totalProfit);
+                setCart([]);
+                setShowModal(null);
+                alert(`結帳成功！金額: $${finalTotal}`);
+            };
+
+            // --- 畫面渲染 ---
+            const POSView = () => {
+                const sellableProducts = productStock
+                    .filter(p => p.quantity > 0)
+                    .map(p => ({ ...p, name: items.find(i => i.id === p.itemId)?.name || '未知' }))
+                    .filter(p => p.name.toLowerCase().includes(posSearch.toLowerCase()));
+
+                return (
+                    <div className="flex flex-col h-screen bg-slate-100">
+                        <header className="bg-white p-4 shadow-sm flex justify-between items-center z-10">
+                            <div className="flex items-center gap-2">
+                                <div className="bg-indigo-600 text-white p-2 rounded-lg"><Icon name="store" size={20}/></div>
+                                <div><h1 className="font-bold">夢行者 POS</h1></div>
+                            </div>
+                            <div className="flex gap-2">
+                                <input className="px-4 py-2 rounded-full bg-slate-100 text-sm w-32 focus:w-48 transition-all outline-none" placeholder="搜尋..." value={posSearch} onChange={e => setPosSearch(e.target.value)}/>
+                                <button onClick={() => setViewMode('erp')} className="bg-slate-800 text-white px-3 py-2 rounded-full text-xs font-bold flex items-center gap-1"><Icon name="layout-dashboard" size={14}/> 後台</button>
+                            </div>
+                        </header>
+
+                        <div className="flex flex-1 overflow-hidden relative">
+                            <div className="flex-1 overflow-y-auto p-4 pb-24">
+                                {sellableProducts.length === 0 ? (
+                                    <div className="text-center mt-20 text-slate-400">
+                                        <Icon name="package-open" size={48} className="mx-auto mb-2 opacity-50"/>
+                                        <p>無庫存商品或無搜尋結果</p>
+                                    </div>
+                                ) : (
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                        {sellableProducts.map(p => (
+                                            <div key={p.id} onClick={() => addToCart(p)} className="bg-white p-3 rounded-xl shadow-sm border border-slate-100 flex flex-col active:scale-95 transition-transform">
+                                                <div className="h-24 bg-slate-100 rounded mb-2 flex items-center justify-center text-slate-300"><Icon name="gem" size={32}/></div>
+                                                <h3 className="font-bold text-sm line-clamp-2 h-10">{p.name}</h3>
+                                                <div className="flex justify-between items-end mt-2">
+                                                    <span className="text-[10px] text-slate-400">{p.batchNo}</span>
+                                                    <span className="font-bold text-indigo-600">${p.price}</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            <button onClick={() => setIsCartOpen(true)} className="fixed bottom-6 right-6 bg-indigo-600 text-white p-4 rounded-full shadow-xl z-30 flex items-center gap-2 md:hidden">
+                                <Icon name="shopping-cart"/> <span className="font-bold">{cart.reduce((a,c)=>a+c.qty,0)}</span>
+                            </button>
+
+                            <div className={`absolute inset-y-0 right-0 w-full md:w-96 bg-white shadow-2xl transform transition-transform duration-300 z-40 flex flex-col ${isCartOpen ? 'translate-x-0' : 'translate-x-full md:translate-x-0 md:static'}`}>
+                                <div className="p-4 border-b flex justify-between items-center bg-indigo-50">
+                                    <h2 className="font-bold flex items-center gap-2"><Icon name="shopping-cart" className="text-indigo-600"/> 購物車</h2>
+                                    <button className="md:hidden" onClick={() => setIsCartOpen(false)}><Icon name="x"/></button>
+                                </div>
+                                <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                                    {cart.map(item => (
+                                        <div key={item.stockId} className="flex justify-between items-center border-b pb-2">
+                                            <div className="flex-1">
+                                                <div className="text-sm font-bold">{item.name}</div>
+                                                <div className="text-indigo-600 font-medium">${item.price}</div>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <button onClick={() => updateCartQty(item.stockId, -1)} className="p-1 bg-slate-100 rounded"><Icon name="minus" size={14}/></button>
+                                                <span className="w-4 text-center text-sm">{item.qty}</span>
+                                                <button onClick={() => updateCartQty(item.stockId, 1)} className="p-1 bg-slate-100 rounded"><Icon name="plus" size={14}/></button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {cart.length === 0 && <div className="text-center text-slate-400 mt-10">購物車是空的</div>}
+                                </div>
+                                <div className="p-4 border-t bg-slate-50">
+                                    <div className="flex justify-between font-bold text-lg mb-3"><span>總計</span><span>${calculateCartTotal()}</span></div>
+                                    <button disabled={cart.length===0} onClick={() => setShowModal('checkout')} className="w-full bg-indigo-600 text-white py-3 rounded-lg font-bold disabled:opacity-50">結帳</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            const ERPView = () => {
+                const renderContent = () => {
+                    if (activeTab === 'settings') return (
+                        <div className="p-4 space-y-6 pb-24">
+                            <h2 className="font-bold text-xl">資料管理 (含手動匯入)</h2>
+                            <p className="text-xs text-slate-500">系統已預載部分資料。若需完整資料，請在此匯入完整檔案。</p>
+                            <div className="grid md:grid-cols-2 gap-4">
+                                <div className="bg-white p-4 rounded-xl border border-blue-100 shadow-sm space-y-2">
+                                    <div className="flex items-center gap-2 text-blue-700 font-bold"><Icon name="package" size={18}/> 1. 原料/一般商品</div>
+                                    <input type="file" accept=".csv" onChange={e => {if(e.target.files[0]) { const r = new FileReader(); r.onload = e => handleImportBasicInfo(e.target.result); r.readAsText(e.target.files[0]); }}} className="block w-full text-xs text-slate-500"/>
+                                </div>
+                                <div className="bg-white p-4 rounded-xl border border-purple-100 shadow-sm space-y-2">
+                                    <div className="flex items-center gap-2 text-purple-700 font-bold"><Icon name="tag" size={18}/> 2. 成品庫存</div>
+                                    <input type="file" accept=".csv" onChange={e => {if(e.target.files[0]) { const r = new FileReader(); r.onload = e => handleImportProductStock(e.target.result); r.readAsText(e.target.files[0]); }}} className="block w-full text-xs text-slate-500"/>
+                                </div>
+                                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
+                                    <div className="flex items-center gap-2 text-slate-700 font-bold"><Icon name="history" size={18}/> 3. 歷史操作紀錄</div>
+                                    <input type="file" accept=".csv" onChange={e => {if(e.target.files[0]) { const r = new FileReader(); r.onload = e => handleImportLogs(e.target.result); r.readAsText(e.target.files[0]); }}} className="block w-full text-xs text-slate-500"/>
+                                </div>
+                                <div className="bg-white p-4 rounded-xl border border-orange-100 shadow-sm space-y-2">
+                                    <div className="flex items-center gap-2 text-orange-700 font-bold"><Icon name="hammer" size={18}/> 4. 歷史製作紀錄</div>
+                                    <input type="file" accept=".csv" onChange={e => {if(e.target.files[0]) { const r = new FileReader(); r.onload = e => handleImportProduction(e.target.result); r.readAsText(e.target.files[0]); }}} className="block w-full text-xs text-slate-500"/>
+                                </div>
+                            </div>
+                            <button onClick={() => { if(confirm('確定清空所有資料？此操作無法復原。')) { localStorage.removeItem('dreamwalker_system_v5'); location.reload(); }}} className="w-full py-3 text-red-600 bg-red-50 rounded-lg font-bold border border-red-100 mt-4">⚠ 清空重置系統</button>
+                        </div>
+                    );
+                    if (activeTab === 'inventory') return (
+                        <div className="p-4 pb-24">
+                            <h2 className="font-bold text-xl mb-4">庫存清單</h2>
+                            <div className="space-y-2">
+                                {items.map(i => {
+                                    const rawQty = batches.filter(b=>b.itemId===i.id).reduce((a,b)=>a+b.quantity,0);
+                                    const prodQty = productStock.filter(p=>p.itemId===i.id).reduce((a,b)=>a+b.quantity,0);
+                                    const total = rawQty + prodQty;
+                                    return (
+                                        <div key={i.id} className="bg-white p-3 rounded-lg border flex justify-between items-center">
+                                            <div>
+                                                <span className={`text-[10px] px-1 rounded text-white mr-2 ${i.category==='product'?'bg-purple-500':(i.category==='merchandise'?'bg-green-500':'bg-blue-500')}`}>{i.category==='product'?'成品':(i.category==='merchandise'?'商品':'原料')}</span>
+                                                <span className="font-bold text-sm">{i.name}</span>
+                                            </div>
+                                            <div className="text-right">
+                                                <div className={`font-bold ${total > 0 ? 'text-indigo-600' : 'text-slate-300'}`}>{total} {i.unit}</div>
+                                            </div>
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        </div>
+                    );
+                    return (
+                        <div className="p-4 space-y-4 pb-24">
+                            <h2 className="font-bold text-xl">後台儀表板</h2>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="bg-white p-3 rounded-xl border shadow-sm"><div className="text-xs text-slate-500">庫存總品項</div><div className="text-xl font-bold text-indigo-600">{items.length}</div></div>
+                                <div className="bg-white p-3 rounded-xl border shadow-sm"><div className="text-xs text-slate-500">上架成品數</div><div className="text-xl font-bold text-purple-600">{productStock.filter(p=>p.quantity>0).length}</div></div>
+                            </div>
+                            <h3 className="font-bold mt-6">近期紀錄</h3>
+                            <div className="bg-white rounded-xl border divide-y overflow-hidden">
+                                {logs.slice(0, 8).map(l => (
+                                    <div key={l.id} className="p-3 text-sm flex justify-between items-center">
+                                        <div><div className="font-medium text-slate-700">{l.title}</div><div className="text-xs text-slate-400">{l.timestamp}</div></div>
+                                        <div className="text-xs px-2 py-1 rounded bg-slate-100 text-slate-500">{l.type}</div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    );
+                };
+
+                return (
+                    <div className="flex flex-col h-screen bg-slate-50">
+                        <header className="bg-slate-800 text-white p-4 flex justify-between items-center shadow-md">
+                            <div className="flex items-center gap-2"><Icon name="layout-dashboard"/> <h1 className="font-bold">後台 ERP</h1></div>
+                            <button onClick={() => setViewMode('pos')} className="bg-indigo-500 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1 hover:bg-indigo-400 transition-colors"><Icon name="store" size={14}/> 前台</button>
+                        </header>
+                        <div className="flex-1 overflow-y-auto">{renderContent()}</div>
+                        <nav className="bg-white border-t flex justify-around p-2 pb-safe shadow-[0_-1px_10px_rgba(0,0,0,0.05)]">
+                            <button onClick={() => setActiveTab('home')} className={`p-2 flex flex-col items-center ${activeTab==='home'?'text-indigo-600':'text-slate-400'}`}><Icon name="home"/><span className="text-[10px]">首頁</span></button>
+                            <button onClick={() => setActiveTab('inventory')} className={`p-2 flex flex-col items-center ${activeTab==='inventory'?'text-indigo-600':'text-slate-400'}`}><Icon name="box"/><span className="text-[10px]">庫存</span></button>
+                            <button onClick={() => setActiveTab('settings')} className={`p-2 flex flex-col items-center ${activeTab==='settings'?'text-indigo-600':'text-slate-400'}`}><Icon name="settings"/><span className="text-[10px]">設定</span></button>
+                        </nav>
+                    </div>
+                );
+            };
+
+            const CheckoutModal = ({ onClose }) => {
+                const [discount, setDiscount] = useState(0);
+                const total = calculateCartTotal();
+                return (
+                    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+                        <div className="bg-white w-full max-w-sm rounded-xl p-5 space-y-4">
+                            <h3 className="font-bold text-lg">結帳收款</h3>
+                            <div className="flex justify-between text-slate-500"><span>小計</span><span>${total}</span></div>
+                            <div className="flex justify-between items-center"><span>折扣</span><input type="number" className="w-20 border rounded p-1 text-right" value={discount} onChange={e=>setDiscount(Number(e.target.value))}/></div>
+                            <div className="flex justify-between font-bold text-xl border-t pt-2"><span>應收</span><span>${total-discount}</span></div>
+                            <button onClick={() => handleCheckout(discount)} className="w-full bg-indigo-600 text-white py-3 rounded-lg font-bold">確認收款</button>
+                            <button onClick={onClose} className="w-full text-slate-500 py-2">取消</button>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <>
+                    {viewMode === 'pos' ? <POSView /> : <ERPView />}
+                    {showModal === 'checkout' && <CheckoutModal onClose={() => setShowModal(null)} />}
+                </>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
